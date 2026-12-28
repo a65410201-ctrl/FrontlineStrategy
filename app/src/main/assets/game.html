@@ -16,7 +16,7 @@
 (function(){
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('map'),ctx=canvas.getContext('2d');
-const W=1120,H=760,HEX=39,ROOT3=Math.sqrt(3);
+const W=1120,H=760,HEX=28,ROOT3=Math.sqrt(3);let mapScale=1;
 const palette={blue:'#426f8b',red:'#94514f',neutral:'#58645d'};
 const names=['Северный край','Озерная область','Верховье','Сосновый край','Восточная гряда','Западный округ','Речной край','Смоленский округ','Центральная область','Столичный округ','Волжский край','Приграничье','Черноземье','Киевская область','Слобожанский край','Донецкий округ','Приазовье','Нижний Дон','Бессарабия','Причерноморье','Южный округ','Степной край','Восточный берег'];
 const cities=[['Североград',3,1,'capital'],['Белореченск',5,3,'city'],['Каменск',8,3,'city'],['Новый Порт',10,4,'factory'],['Староград',7,6,'capital'],['Луговск',9,7,'factory'],['Южный',5,8,'city'],['Приозёрск',2,5,'city'],['Восточный',11,7,'factory'],['Рубежный',12,9,'city'],['Сосновск',1,2,'factory'],['Долинск',4,6,'city']];
@@ -30,11 +30,11 @@ function neighbors(c){return dirs.map(d=>cellBy[key(c.q+d[0],c.r+d[1])]).filter(
 cities.forEach(([n,q,r,type])=>{let c=cellBy[key(q,r)];if(c){c.city={name:n,type};if(type==='factory')c.factory=Math.max(1,c.factory)}});
 function addUnit(q,r,side,size,name){let c=cellBy[key(q,r)];if(!c)return;let u={id:units.length+1,q,r,side,size,name,org:75+Math.round(seeded(q,r)*20),supply:75+Math.round(seeded(r,q)*20),xp:0};units.push(u);c.unit=u.id}
 addUnit(5,5,'blue',12,'1-я гвардейская');addUnit(6,7,'blue',9,'3-я полевая');addUnit(3,8,'blue',7,'Резервная группа');addUnit(10,5,'red',11,'Восточная армия');addUnit(11,8,'red',8,'Южная армия');addUnit(9,3,'red',7,'Корпус прикрытия');
-function center(c){return{x:W/2+(c.q+c.r/2)*HEX*ROOT3+state.panX,y:70+c.r*HEX*1.5+state.panY}}
+function center(c){return{x:40+(c.q+c.r/2)*HEX*ROOT3+state.panX,y:55+c.r*HEX*1.5+state.panY}}
 function polygon(c){let p=center(c),a=[];for(let i=0;i<6;i++){let ang=Math.PI/180*(60*i-30);a.push([p.x+HEX*ROOT3/2*Math.cos(ang),p.y+HEX*ROOT3/2*Math.sin(ang)])}return a}
-function resize(){let rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(rect.width*dpr);canvas.height=Math.floor(rect.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+function resize(){let rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(rect.width*dpr);canvas.height=Math.floor(rect.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);mapScale=Math.min(rect.width/W,rect.height/H);draw()}
 function updateVision(){cells.forEach(c=>{c.visible=false});units.filter(u=>u.side==='blue').forEach(u=>{let c=cellBy[key(u.q,u.r)];if(c){c.visible=true;c.seen=true;neighbors(c).forEach(n=>{n.visible=true;n.seen=true});neighbors(c).flatMap(neighbors).forEach(n=>{if(Math.abs(n.q-u.q)+Math.abs(n.r-u.r)<4){n.visible=true;n.seen=true}})}});cells.filter(c=>c.owner==='blue').forEach(c=>{c.visible=true;c.seen=true})}
-function draw(){let rect=canvas.getBoundingClientRect();ctx.clearRect(0,0,rect.width,rect.height);ctx.fillStyle='#15242d';ctx.fillRect(0,0,rect.width,rect.height);ctx.save();ctx.scale(state.zoom,state.zoom);ctx.translate(0,0);
+function draw(){let rect=canvas.getBoundingClientRect();ctx.clearRect(0,0,rect.width,rect.height);ctx.fillStyle='#15242d';ctx.fillRect(0,0,rect.width,rect.height);ctx.save();ctx.scale(mapScale*state.zoom,mapScale*state.zoom);ctx.translate(0,0);
 cells.forEach(c=>{let pts=polygon(c),p=center(c);ctx.beginPath();pts.forEach((v,i)=>i?ctx.lineTo(v[0],v[1]):ctx.moveTo(v[0],v[1]));ctx.closePath();ctx.fillStyle=palette[c.owner];ctx.fill();ctx.strokeStyle=c===selectedCell()?'#f4d79a':'#9aabb0';ctx.lineWidth=c===selectedCell()?3:1.15;ctx.stroke();if(c.terrain==='forest'){ctx.fillStyle='#b8c5b0';ctx.globalAlpha=.22;for(let k=0;k<3;k++){ctx.beginPath();ctx.arc(p.x-10+k*9,p.y+5,3,0,7);ctx.fill()}ctx.globalAlpha=1}else if(c.terrain==='hills'){ctx.strokeStyle='#d3c4a1';ctx.globalAlpha=.3;ctx.beginPath();ctx.moveTo(p.x-14,p.y+8);ctx.lineTo(p.x-5,p.y-7);ctx.lineTo(p.x+2,p.y+8);ctx.stroke();ctx.globalAlpha=1}
 if(c.factory){ctx.fillStyle='#e2c17c';ctx.fillRect(p.x+12,p.y-13,8,8);ctx.fillStyle='#17242a';ctx.fillRect(p.x+14,p.y-11,4,4)}
 if(c.city){ctx.fillStyle='#f0e5c9';ctx.beginPath();ctx.arc(p.x,p.y,3.8,0,7);ctx.fill();ctx.strokeStyle='#1b2b34';ctx.stroke();ctx.font='10px system-ui';ctx.lineWidth=3;ctx.strokeStyle='#16242c';ctx.strokeText(c.city.name,p.x+7,p.y-7);ctx.fillStyle='#f2eee3';ctx.fillText(c.city.name,p.x+7,p.y-7)}
@@ -79,7 +79,7 @@ function load(){try{let raw=localStorage.getItem('frontline-v2-save');if(!raw)re
 let pointer=null,last=null;
 canvas.addEventListener('pointerdown',e=>{pointer=e.pointerId;last={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(pointer)});
 canvas.addEventListener('pointermove',e=>{if(pointer!==e.pointerId||!last)return;let dx=e.clientX-last.x,dy=e.clientY-last.y;if(Math.abs(dx)+Math.abs(dy)>3)last.moved=true;if(last.moved){state.panX+=dx/state.zoom;state.panY+=dy/state.zoom;draw()}last.x=e.clientX;last.y=e.clientY});
-canvas.addEventListener('pointerup',e=>{if(pointer!==e.pointerId)return;if(last&&!last.moved){let rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)/state.zoom,y=(e.clientY-rect.top)/state.zoom;select(cellAt(x,y))}pointer=null;last=null});
+canvas.addEventListener('pointerup',e=>{if(pointer!==e.pointerId)return;if(last&&!last.moved){let rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)/(mapScale*state.zoom),y=(e.clientY-rect.top)/(mapScale*state.zoom);select(cellAt(x,y))}pointer=null;last=null});
 canvas.addEventListener('wheel',e=>{e.preventDefault();state.zoom=Math.max(.65,Math.min(1.8,state.zoom+(e.deltaY<0?.08:-.08)));draw()},{passive:false});
 let lastTouch=0;canvas.addEventListener('dblclick',e=>{state.zoom=Math.min(1.8,state.zoom+.2);draw()});
 function init(){load();updateVision();renderFeed();resize();window.addEventListener('resize',resize);toast('Выбери дивизию. Перетаскивай карту пальцем, масштабируй двумя пальцами/колесом.')}
